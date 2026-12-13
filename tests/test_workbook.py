@@ -11,14 +11,20 @@ if not PATH.exists():generate(PATH)
 CASES=read(PATH)
 @pytest.mark.parametrize("case",CASES,ids=[c["id"] for c in CASES])
 def test_excel(case):
-    base=os.getenv("BASE_URL","http://127.0.0.1:8000")
+    base=os.getenv("BASE_URL","")
     with requests.Session() as session:
-        if case["id"].startswith("UI"):
+        if any(x[1] in {"OPEN","FILL","CLICK","TEXT","VISIBLE","SELECT"} for x in case["steps"]):
             with sync_playwright() as p:
                 browser=p.chromium.launch()
-                try:execute(case,base,session,browser.new_page())
+                try:
+                    page=browser.new_page()
+                    try:execute(case,base,session,page)
+                    except Exception:
+                        Path("reports/screenshots").mkdir(parents=True,exist_ok=True)
+                        page.screenshot(path=f"reports/screenshots/{case['id']}.png")
+                        raise
                 finally:browser.close()
-        elif case["id"].startswith("DB"):
+        elif any(x[1]=="DB" for x in case["steps"]):
             with psycopg.connect(os.environ["DATABASE_URL"]) as db:execute(case,base,session,db=db)
         else:execute(case,base,session)
 @pytest.mark.parametrize("target",["https://example.com","//example.com","relative","/\\example.com","",None])
