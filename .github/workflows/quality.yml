@@ -34,6 +34,8 @@ jobs:
           uvicorn demo_app:app --port 8000 > reports/server.log 2>&1 &
           for i in {1..30}; do curl -fsS http://localhost:8000/health && break; sleep 1; done
           pytest -n 2 --cov=framework --cov-report=term --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml --alluredir=reports/allure
+      - run: python -m scripts.export_results
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
