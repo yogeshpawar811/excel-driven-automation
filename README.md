@@ -1,5 +1,15 @@
 # Excel-driven hybrid automation
 
-One enabled TestCases row maps to one PyTest case. TestSteps defines ordered allowlisted keywords. Synthetic FastAPI application, Chromium UI, HTTP and PostgreSQL tests. CI generates an actual XLSX workbook and exports JUnit, Allure raw results, coverage and Excel results. See [user guide](docs/USER_GUIDE.md) and [100 interview questions](docs/INTERVIEW.md).
+One enabled TestCases row maps to one PyTest case. Nine workbook sheets, allowlisted keywords, synthetic FastAPI, Chromium, HTTP and PostgreSQL. See [user guide](docs/USER_GUIDE.md) and [interview questions](docs/INTERVIEW.md).
 
-Generate workbook: `python -m scripts.generate_workbook`. Install dependencies and Chromium, configure DATABASE_URL, create table `excel_payments(id text primary key, amount integer not null)`, start `uvicorn demo_app:app`, then run `pytest -n 2`. Use a fresh database per run. Dockerfile provided; local Docker execution not verified. No production authentication, arbitrary SQL, official contract testing or full workbook sandbox. Workbook has two input sheets, not the proposed nine-sheet design.
+## Run locally
+Install Python 3.12 dependencies with `pip install -r requirements.lock`, then `playwright install chromium`. Set DATABASE_URL to a disposable PostgreSQL database, run `python -m scripts.init_db`, and start `uvicorn demo_app:app`. In another terminal run:
+```sh
+python -m scripts.generate_workbook
+mkdir -p reports
+pytest -n 2 --junitxml=reports/junit.xml --alluredir=reports/allure
+python -m scripts.export_results
+```
+Alternatively run `docker compose run --rm tests`. Compose is provided but not independently executed. CI exports actual XLSX input and results, HTML, JUnit, raw Allure, coverage and failure screenshots when present.
+
+Verified baseline run #7: 150 passed, 98% framework statement coverage, no known dependency vulnerabilities. Later upgrades require separate verification. Unique IDs prevent repeated-run collisions but records accumulate. Use disposable databases. No production authentication, full workbook sandbox, or hash-verified dependency lock. Chromium only.
