@@ -1,0 +1,43 @@
+name: Excel quality gates
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: demo
+          POSTGRES_PASSWORD: demo
+          POSTGRES_DB: demo
+        ports: [5432:5432]
+        options: --health-cmd "pg_isready -U demo" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://demo:demo@localhost:5432/demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: |
+          mkdir -p reports
+          pip freeze > reports/dependencies.txt
+          pip install pip-audit
+          pip-audit -r reports/dependencies.txt
+      - run: playwright install --with-deps chromium
+      - run: |
+          python -m scripts.generate_workbook
+          python -c 'import os,psycopg; c=psycopg.connect(os.environ["DATABASE_URL"],autocommit=True); c.execute("CREATE TABLE excel_payments(id text primary key, amount integer not null)")'
+          uvicorn demo_app:app --port 8000 > reports/server.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://localhost:8000/health && break; sleep 1; done
+          pytest -n 2 --cov=framework --cov-report=term --cov-report=xml:reports/coverage.xml --junitxml=reports/junit.xml --alluredir=reports/allure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: excel-quality-reports
+          path: |
+            reports/
+            workbooks/
