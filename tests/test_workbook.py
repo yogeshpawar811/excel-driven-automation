@@ -4,6 +4,7 @@ import requests
 import psycopg
 from playwright.sync_api import sync_playwright
 from framework.engine import read,execute,relative
+from framework.evidence import execute_with_evidence
 from scripts.generate_workbook import generate
 from pathlib import Path
 PATH=Path("workbooks/Automation_TestCases.xlsx")
@@ -23,11 +24,7 @@ def test_excel(case):
                 browser=p.chromium.launch()
                 try:
                     page=browser.new_page()
-                    try:execute(case,base,session,page,db)
-                    except Exception:
-                        Path("reports/screenshots").mkdir(parents=True,exist_ok=True)
-                        page.screenshot(path=f"reports/screenshots/{case['id']}.png")
-                        raise
+                    execute_with_evidence(case,base,session,page,db,Path("reports/screenshots"))
                 finally:browser.close()
         elif any(x[1]=="DB" for x in case["steps"]):
             execute(case,base,session,db=db)
