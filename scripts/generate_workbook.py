@@ -19,6 +19,6 @@ def generate(path):
         add(f"DB{i}","Persist payment",[("POST","$Endpoints:payments",'{"id":"@unique_id@","amount":'+str(i)+'}'),("STATUS",None,"$Assertions:created"),("JSON","payment_id","id"),("DB","payment_amount","$payment_id"),("EQUALS","$db_amount",i)])
     add("CRUD","Create update read delete",[("POST","$Endpoints:payments",'{"id":"@unique_id@","amount":1}'),("STATUS",None,201),("PUT","/payments/@unique_id@",'{"id":"@unique_id@","amount":2}'),("STATUS",None,200),("PATCH","/payments/@unique_id@",'{"id":"@unique_id@","amount":3}'),("STATUS",None,200),("GET","/payments/@unique_id@",None),("STATUS",None,200),("SCHEMA",None,'{"type":"object","required":["id","amount"],"properties":{"amount":{"const":3}}}'),("DELETE","/payments/@unique_id@",None),("STATUS",None,204),("GET","/payments/@unique_id@",None),("STATUS",None,404)])
     add("VISIBLE","Visible input",[("OPEN","$Endpoints:home",None),("VISIBLE","$Locators:name",None)])
-    add("UUID","Generated variable",[("UUID","id",None),("CONTAINS","$id","")])
+    add("UUID","Generated variable",[("UUID","id",None),("MATCH","$id","[0-9a-f]{32}")])
     Path(path).parent.mkdir(parents=True,exist_ok=True);w.save(path)
 if __name__=="__main__":generate("workbooks/Automation_TestCases.xlsx")
