@@ -7,25 +7,30 @@ from framework.engine import read,execute,relative
 from scripts.generate_workbook import generate
 from pathlib import Path
 PATH=Path("workbooks/Automation_TestCases.xlsx")
-if not PATH.exists():generate(PATH)
+if not PATH.exists():
+    if os.getenv("PYTEST_XDIST_WORKER"):raise RuntimeError("Generate workbook before parallel execution")
+    generate(PATH)
 CASES=read(PATH)
 @pytest.mark.parametrize("case",CASES,ids=[c["id"] for c in CASES])
 def test_excel(case):
     base=os.getenv("BASE_URL","")
-    with requests.Session() as session:
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        session=stack.enter_context(requests.Session())
+        db=stack.enter_context(psycopg.connect(os.environ["DATABASE_URL"])) if any(x[1]=="DB" for x in case["steps"]) else None
         if any(x[1] in {"OPEN","FILL","CLICK","TEXT","VISIBLE","SELECT"} for x in case["steps"]):
             with sync_playwright() as p:
                 browser=p.chromium.launch()
                 try:
                     page=browser.new_page()
-                    try:execute(case,base,session,page)
+                    try:execute(case,base,session,page,db)
                     except Exception:
                         Path("reports/screenshots").mkdir(parents=True,exist_ok=True)
                         page.screenshot(path=f"reports/screenshots/{case['id']}.png")
                         raise
                 finally:browser.close()
         elif any(x[1]=="DB" for x in case["steps"]):
-            with psycopg.connect(os.environ["DATABASE_URL"]) as db:execute(case,base,session,db=db)
+            execute(case,base,session,db=db)
         else:execute(case,base,session)
 @pytest.mark.parametrize("target",["https://example.com","//example.com","relative","/\\example.com","",None])
 def test_url_restriction(target):
